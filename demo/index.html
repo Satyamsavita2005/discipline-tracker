@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discipline Tracker — Live Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; font-family: system-ui, Arial, sans-serif; }
+    body { background: #0f1115; color: #e8eaf0; padding: 24px 16px; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 2rem; }
+    .tagline { color: #9aa3b2; margin: 6px 0 20px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+    .card { background: #1a1e27; border-radius: 12px; padding: 16px; text-align: center; }
+    .card span { display: block; font-size: 2rem; font-weight: 700; color: #ffb020; }
+    .card label { color: #9aa3b2; font-size: 0.85rem; }
+    .panel { background: #1a1e27; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .panel h2 { margin-bottom: 14px; font-size: 1.1rem; }
+    .field { display: block; margin-bottom: 12px; color: #9aa3b2; font-size: 0.9rem; }
+    .field input { display: block; width: 100%; margin-top: 6px; padding: 10px;
+      border-radius: 8px; border: 1px solid #2c3342; background: #0f1115; color: #e8eaf0; }
+    .habits { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .habits label { background: #0f1115; border: 1px solid #2c3342; border-radius: 8px;
+      padding: 12px; cursor: pointer; }
+    button { background: #ffb020; color: #111; border: 0; border-radius: 8px;
+      padding: 12px 20px; font-weight: 700; cursor: pointer; }
+    button:hover { background: #ffc14d; }
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .bar-row span { width: 90px; text-transform: capitalize; color: #9aa3b2; }
+    .bar { flex: 1; height: 12px; background: #0f1115; border-radius: 6px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: #ffb020; }
+    .history { list-style: none; }
+    .history li { display: flex; justify-content: space-between; gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid #2c3342; }
+    .history small { color: #9aa3b2; display: block; }
+    .history button { background: transparent; color: #ff6b6b; padding: 4px 8px; }
+    .demo-note { text-align: center; color: #9aa3b2; font-size: 0.85rem; margin-top: 8px; }
+    .demo-note a { color: #ffb020; }
+    @media (max-width: 560px) { .stats, .habits { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Discipline Tracker</h1>
+    <p class="tagline">Discipline &gt; Motivation. Log every day, keep the streak alive.</p>
+
+    <section class="stats">
+      <div class="card"><span id="currentStreak">0</span><label>Current streak (days)</label></div>
+      <div class="card"><span id="bestStreak">0</span><label>Best streak (days)</label></div>
+      <div class="card"><span id="totalDays">0</span><label>Total days logged</label></div>
+    </section>
+
+    <section class="panel">
+      <h2>Today's check-in</h2>
+      <form id="checkinForm">
+        <label class="field">Date
+          <input type="date" id="date" required />
+        </label>
+        <div class="habits">
+          <label><input type="checkbox" id="workout" /> Workout done</label>
+          <label><input type="checkbox" id="protein" /> Protein goal hit</label>
+          <label><input type="checkbox" id="study" /> Studied / coded</label>
+          <label><input type="checkbox" id="reel" /> Reel posted</label>
+        </div>
+        <label class="field">Note (optional)
+          <input type="text" id="note" placeholder="e.g. Back &amp; biceps day" maxlength="200" />
+        </label>
+        <button type="submit">Save check-in</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Habit completion</h2>
+      <div id="habitBars"></div>
+    </section>
+
+    <section class="panel">
+      <h2>History</h2>
+      <ul id="history" class="history"></ul>
+    </section>
+
+    <p class="demo-note">Live demo — data is saved in your browser.
+      Full-stack version (Node.js + Express):
+      <a href="https://github.com/Satyamsavita2005/discipline-tracker" target="_blank" rel="noopener">github.com/Satyamsavita2005/discipline-tracker</a>
+    </p>
+  </main>
+
+  <script>
+    // Standalone demo: same logic as the Express API, but data lives in
+    // the browser's localStorage instead of a server.
+    var HABITS = ['workout', 'protein', 'study', 'reel'];
+    var STORAGE_KEY = 'discipline-tracker-demo-checkins';
+    var $ = function (id) { return document.getElementById(id); };
+
+    function loadCheckins() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+      catch (e) { return []; }
+    }
+    function saveCheckins(checkins) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(checkins));
+    }
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    // Same stats logic as GET /api/stats in server.js
+    function computeStats(checkins) {
+      var sorted = checkins.slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
+      var doneDates = {};
+      sorted.forEach(function (c) {
+        if (HABITS.some(function (h) { return c[h]; })) doneDates[c.date] = true;
+      });
+
+      var dayMs = 24 * 60 * 60 * 1000;
+      var toKey = function (d) { return d.toISOString().slice(0, 10); };
+      var cursor = new Date();
+      if (!doneDates[toKey(cursor)]) cursor = new Date(cursor - dayMs);
+
+      var currentStreak = 0;
+      while (doneDates[toKey(cursor)]) {
+        currentStreak++;
+        cursor = new Date(cursor - dayMs);
+      }
+
+      var bestStreak = 0, run = 0, previous = null;
+      Object.keys(doneDates).sort().forEach(function (date) {
+        run = previous && (new Date(date) - new Date(previous)) === dayMs ? run + 1 : 1;
+        bestStreak = Math.max(bestStreak, run);
+        previous = date;
+      });
+
+      var habitCompletionPercent = {};
+      HABITS.forEach(function (habit) {
+        var done = checkins.filter(function (c) { return c[habit]; }).length;
+        habitCompletionPercent[habit] = checkins.length
+          ? Math.round((done / checkins.length) * 100) : 0;
+      });
+
+      return {
+        totalDays: checkins.length,
+        currentStreak: currentStreak,
+        bestStreak: bestStreak,
+        habitCompletionPercent: habitCompletionPercent
+      };
+    }
+
+    function loadAll() {
+      var checkins = loadCheckins().sort(function (a, b) { return b.date.localeCompare(a.date); });
+      var stats = computeStats(checkins);
+
+      $('currentStreak').textContent = stats.currentStreak;
+      $('bestStreak').textContent = stats.bestStreak;
+      $('totalDays').textContent = stats.totalDays;
+
+      $('habitBars').innerHTML = HABITS.map(function (habit) {
+        return '<div class="bar-row"><span>' + habit + '</span>' +
+          '<div class="bar"><i style="width:' + stats.habitCompletionPercent[habit] + '%"></i></div>' +
+          '<b>' + stats.habitCompletionPercent[habit] + '%</b></div>';
+      }).join('');
+
+      $('history').innerHTML = checkins.length
+        ? checkins.map(function (c) {
+            var done = HABITS.filter(function (h) { return c[h]; }).join(', ') || 'nothing logged';
+            return '<li><div><b>' + escapeHtml(c.date) + '</b> — ' + done +
+              (c.note ? '<small>' + escapeHtml(c.note) + '</small>' : '') +
+              '</div><button data-delete="' + escapeHtml(c.date) + '">Delete</button></li>';
+          }).join('')
+        : '<li>No check-ins yet. Log your first day above.</li>';
+    }
+
+    $('date').value = new Date().toISOString().slice(0, 10);
+
+    $('checkinForm').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var date = $('date').value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert('Date is required'); return; }
+
+      var entry = { date: date, note: $('note').value.slice(0, 200) };
+      HABITS.forEach(function (habit) { entry[habit] = $(habit).checked; });
+
+      var checkins = loadCheckins();
+      var index = -1;
+      checkins.forEach(function (c, i) { if (c.date === date) index = i; });
+      if (index >= 0) checkins[index] = entry; else checkins.push(entry);
+      saveCheckins(checkins);
+      loadAll();
+    });
+
+    $('history').addEventListener('click', function (event) {
+      var date = event.target.getAttribute('data-delete');
+      if (!date) return;
+      saveCheckins(loadCheckins().filter(function (c) { return c.date !== date; }));
+      loadAll();
+    });
+
+    loadAll();
+  </script>
+</body>
+</html>
