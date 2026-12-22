@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discipline Tracker</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Discipline Tracker</h1>
+    <p class="tagline">Discipline &gt; Motivation. Log every day, keep the streak alive.</p>
+
+    <section class="stats">
+      <div class="card"><span id="currentStreak">0</span><label>Current streak (days)</label></div>
+      <div class="card"><span id="bestStreak">0</span><label>Best streak (days)</label></div>
+      <div class="card"><span id="totalDays">0</span><label>Total days logged</label></div>
+    </section>
+
+    <section class="panel">
+      <h2>Today's check-in</h2>
+      <form id="checkinForm">
+        <label class="field">Date
+          <input type="date" id="date" required />
+        </label>
+        <div class="habits">
+          <label><input type="checkbox" id="workout" /> Workout done</label>
+          <label><input type="checkbox" id="protein" /> Protein goal hit</label>
+          <label><input type="checkbox" id="study" /> Studied / coded</label>
+          <label><input type="checkbox" id="reel" /> Reel posted</label>
+        </div>
+        <label class="field">Note (optional)
+          <input type="text" id="note" placeholder="e.g. Back &amp; biceps day" maxlength="200" />
+        </label>
+        <button type="submit">Save check-in</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Habit completion</h2>
+      <div id="habitBars"></div>
+    </section>
+
+    <section class="panel">
+      <h2>History</h2>
+      <ul id="history" class="history"></ul>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
